@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitoreo de Operarios - Planta</title>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --bg-card: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent-online: #10b981;
+            --accent-offline: #ef4444;
+            --border-color: #334155;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            min-height: 100vh;
+            padding: 2rem;
+        }
+
+        /* HEADER & DASHBOARD METRICS */
+        .dashboard-header {
+            margin-bottom: 2rem;
+        }
+
+        .dashboard-title {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 1.5rem;
+            letter-spacing: -0.5px;
+        }
+
+        .metrics-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 3rem;
+        }
+
+        .metric-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .metric-title {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            font-weight: 600;
+        }
+
+        .metric-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+        }
+
+        .value-online { color: var(--accent-online); }
+        .value-offline { color: var(--accent-offline); }
+
+        /* GRID DE OPERARIOS */
+        .operarios-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.5rem;
+        }
+
+        .operario-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 1.5rem;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .operario-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2);
+        }
+
+        /* STATUS BADGE/GLOW */
+        .status-indicator {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        .status-online .status-dot {
+            background-color: var(--accent-online);
+            box-shadow: 0 0 10px var(--accent-online);
+            animation: pulse-online 2s infinite;
+        }
+
+        .status-offline .status-dot {
+            background-color: var(--accent-offline);
+        }
+        
+        .status-offline {
+            opacity: 0.6;
+        }
+
+        @keyframes pulse-online {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+
+        .op-name {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            padding-right: 2rem;
+        }
+
+        .op-detail {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            font-size: 0.875rem;
+        }
+
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            padding-bottom: 0.25rem;
+        }
+
+        .detail-label {
+            color: var(--text-muted);
+        }
+
+        .detail-value {
+            font-weight: 500;
+            text-align: right;
+            max-width: 60%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Última actualización spinner */
+        .refresh-info {
+            position: fixed;
+            bottom: 1rem;
+            right: 1rem;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            background: var(--bg-card);
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            border: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .spinner {
+            width: 12px;
+            height: 12px;
+            border: 2px solid var(--text-muted);
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+    </style>
+</head>
+<body>
+
+    <header class="dashboard-header">
+        <h1 class="dashboard-title">Monitoreo de Planta - Tiempo Real</h1>
+        
+        <div class="metrics-container">
+            <div class="metric-card" id="filter-all" onclick="filtrarOperarios('todos')" style="cursor: pointer; transition: transform 0.2s;">
+                <span class="metric-title">Total Operarios</span>
+                <span class="metric-value" id="count-total">-</span>
+            </div>
+            <div class="metric-card" id="filter-online" onclick="filtrarOperarios('online')" style="cursor: pointer; transition: transform 0.2s;">
+                <span class="metric-title">Operarios Activos (Online)</span>
+                <span class="metric-value value-online" id="count-online">-</span>
+            </div>
+            <div class="metric-card" id="filter-offline" onclick="filtrarOperarios('offline')" style="cursor: pointer; transition: transform 0.2s;">
+                <span class="metric-title">Operarios Inactivos (Offline)</span>
+                <span class="metric-value value-offline" id="count-offline">-</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="operarios-grid" id="grid-container">
+        <!-- Las tarjetas se inyectan dinámicamente aquí mediante JS -->
+    </main>
+
+    <div class="refresh-info">
+        <div class="spinner"></div>
+        <span id="last-update">Sincronizando...</span>
+    </div>
+
+    <script>
+        // Formateador de fecha simple
+        function formatDateTime(isoString) {
+            if (!isoString) return 'Sin registros';
+            const d = new Date(isoString);
+            return d.toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' });
+        }
+
+        function createOperarioCard(op) {
+            const isOnline = op.status === 'ONLINE';
+            const cardClass = isOnline ? 'operario-card status-online' : 'operario-card status-offline';
+            
+            return `
+                <div class="${cardClass}">
+                    <div class="status-indicator">
+                        <div class="status-dot"></div>
+                        <span style="font-size: 0.75rem; font-weight: 600; color: ${isOnline ? 'var(--accent-online)' : 'var(--text-muted)'}">
+                            ${op.status}
+                        </span>
+                    </div>
+                    
+                    <h3 class="op-name">${op.nombre}</h3>
+                    
+                    <div class="op-detail">
+                        ${isOnline ? `
+                        <div class="detail-row">
+                            <span class="detail-label" style="color: var(--accent-online)">📍 Máquina:</span>
+                            <span class="detail-value" style="color: #fff; font-weight: 700;">${op.maquina}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label" style="color: var(--accent-online)">⚙️ Tarea:</span>
+                            <span class="detail-value" style="color: #fff; font-weight: 600;">${op.tarea}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label" style="color: var(--accent-online)">⏱️ Hora Inicio:</span>
+                            <span class="detail-value" style="color: #fff;">${op.fecha}</span>
+                        </div>
+                        ` : `
+                        <div class="detail-row">
+                            <span class="detail-label">Concepto/Evento:</span>
+                            <span class="detail-value" title="OFFLINE">
+                                OFFLINE
+                            </span>
+                        </div>
+                        `}
+                        <div class="detail-row">
+                            <span class="detail-label">Orden Actual:</span>
+                            <span class="detail-value" style="color: ${isOnline ? '#fff' : 'var(--text-muted)'}">
+                                ${op.id_orden ? '#' + op.id_orden : 'N/A'}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        let estadoActualFiltro = 'todos';
+
+        function filtrarOperarios(estado) {
+            estadoActualFiltro = estado;
+            // Estilos visuales en las tarjetas de resumen
+            document.querySelectorAll('.metric-card').forEach(card => {
+                card.style.borderColor = 'var(--border-color)';
+                card.style.boxShadow = '0 4px 6px -1px rgba(0, 0, 0, 0.1)';
+            });
+            const activeCard = document.getElementById('filter-' + estado);
+            if(activeCard) {
+                activeCard.style.borderColor = (estado === 'online') ? 'var(--accent-online)' : (estado === 'offline') ? 'var(--accent-offline)' : '#fff';
+                activeCard.style.boxShadow = '0 0 15px rgba(255,255,255,0.1)';
+            }
+
+            // Filtrado real de DOM
+            const cards = document.querySelectorAll('.operario-card');
+            cards.forEach(card => {
+                if (estado === 'todos') {
+                    card.style.display = 'block';
+                } else {
+                    const esOnline = card.classList.contains('status-online');
+                    if (estado === 'online') {
+                        card.style.display = esOnline ? 'block' : 'none';
+                    } else {
+                        card.style.display = !esOnline ? 'block' : 'none';
+                    }
+                }
+            });
+        }
+
+        async function fetchOperarios() {
+            try {
+                // Hacemos ping a nuestro endpoint JSON puro
+                const response = await fetch('/api/v1/');
+                if (!response.ok) throw new Error('Error de red al consultar API');
+                
+                const data = await response.json();
+                
+                // Actualizar Contadores
+                const total = data.operarios.length;
+                const onlineCount = data.operarios.filter(op => op.status === 'ONLINE').length;
+                const offlineCount = total - onlineCount;
+                
+                document.getElementById('count-total').textContent = total;
+                document.getElementById('count-online').textContent = onlineCount;
+                document.getElementById('count-offline').textContent = offlineCount;
+
+                // Renderizar Tarjetas
+                const grid = document.getElementById('grid-container');
+                grid.innerHTML = data.operarios.map(op => createOperarioCard(op)).join('');
+
+                // Re-aplicar el filtro activo después del renderizado
+                filtrarOperarios(estadoActualFiltro);
+
+                // Actualizar timestamp
+                const now = new Date();
+                document.getElementById('last-update').textContent = 'Última actualización: ' + now.toLocaleTimeString();
+
+            } catch (error) {
+                console.error("Error cargando status:", error);
+                document.getElementById('last-update').textContent = 'Error de conexión. Reintentando...';
+            }
+        }
+
+        // Ejecutar inmediatamente al cargar
+        fetchOperarios();
+
+        // Ciclo de auto-refresco cada 10 segundos
+        setInterval(fetchOperarios, 10000);
+    </script>
+</body>
+</html>
